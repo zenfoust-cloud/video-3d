@@ -1,0 +1,35 @@
+name: Render video
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Periksa TypeScript
+        run: npm run typecheck
+
+      # Runner tidak punya GPU: "swangle" menjalankan WebGL di CPU (SwiftShader).
+      - name: Render video
+        run: npx remotion render Video3D out/video.mp4 --gl=swangle
+
+      - name: Unggah video
+        uses: actions/upload-artifact@v7
+        with:
+          name: video
+          path: out/video.mp4
+          if-no-files-found: error
