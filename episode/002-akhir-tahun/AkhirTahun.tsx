@@ -1129,7 +1129,7 @@ const buatPenari = (siapa: number, gy: Gaya) => {
 };
 
 /* ================================================================== */
-/* Kamera: 17 bidikan, dipotong mengikuti birama musik                  */
+/* Kamera: 22 bidikan, dipotong mengikuti irama musik                   */
 /* ================================================================== */
 
 type Bidikan = { mulai: number; f: (u: number, t: number) => { pos: Tiga; ke: Tiga; fov: number; miring?: number } };
