@@ -5,9 +5,12 @@
   "scripts": {
     "studio": "remotion studio",
     "render": "remotion render Video3D out/video.mp4",
+    "studio:001": "remotion studio episode/001-deret-angka/index.ts",
+    "render:001": "remotion render episode/001-deret-angka/index.ts 001-deret-angka out/001-deret-angka.mp4",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/fredoka": "6.0.1",
     "@react-three/fiber": "9.8.2",
     "@remotion/cli": "4.0.552",
     "@remotion/google-fonts": "4.0.552",

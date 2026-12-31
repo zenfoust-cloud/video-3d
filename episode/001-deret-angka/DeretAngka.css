@@ -1,0 +1,43 @@
+.judul {
+  position: absolute;
+  top: 190px;
+  left: 60px;
+  right: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: "Fredoka", sans-serif;
+  font-weight: 700;
+  color: #14235c;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Garis tepi krem menjaga teks tetap terbaca di atas klip video. */
+.judul div {
+  -webkit-text-stroke: 16px #fff6e3;
+  paint-order: stroke fill;
+}
+
+.judul .aksen {
+  color: #d9341c;
+}
+
+.besar {
+  font-size: 150px;
+  line-height: 160px;
+}
+
+.sedang {
+  font-size: 104px;
+  line-height: 122px;
+}
+
+.kecil {
+  font-size: 68px;
+  line-height: 88px;
+}
+
+.bawah {
+  top: 1530px;
+}
