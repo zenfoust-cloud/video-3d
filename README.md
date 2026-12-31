@@ -22,7 +22,9 @@ Seluruh adegan ada di `src/Video3D.tsx`. Semua objek dibuat dari geometri Three.
 | Episode | Kode | Render |
 | --- | --- | --- |
 | 1. Deret angka | `episode/001-deret-angka` | `npm run render:001` |
+| 2. Pesta akhir tahun 2026 | `episode/002-akhir-tahun` | `npm run render:002` |
 
 Hasilnya ada di `out/`, yang tidak ikut disimpan ke Git. Pratinjau: `npm run studio:001`.
+Musik episode 2 disintesis dari kode: `npm run suara:002` (perlu ffmpeg). Jadwal ledakan di `jadwal.ts` dipakai bersama oleh gambar dan suara, jadi jalankan ulang bila jadwal diubah.
 Klip karakter untuk pembuka dan penutup ditaruh di `public/lala` (lihat README di sana).
 Jika Remotion tidak bisa mengunduh browsernya, tambahkan `-- --browser-executable=/lokasi/chrome-headless-shell`.

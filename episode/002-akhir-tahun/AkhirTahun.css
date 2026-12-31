@@ -1,0 +1,47 @@
+.teks {
+  position: absolute;
+  left: 60px;
+  right: 60px;
+  font-family: "Fredoka", sans-serif;
+  font-weight: 700;
+  text-align: center;
+  color: #ffffff;
+  white-space: nowrap;
+  text-shadow:
+    0 4px 0 rgba(20, 8, 60, 0.55),
+    0 0 50px rgba(20, 8, 60, 0.75);
+}
+
+.teks .emas {
+  color: #ffd35c;
+}
+
+.pembuka {
+  top: 250px;
+  font-size: 104px;
+  line-height: 120px;
+}
+
+.pembuka .kecil,
+.penutup .kecil {
+  font-size: 62px;
+  line-height: 84px;
+}
+
+.hitung {
+  top: 110px;
+  font-size: 400px;
+  line-height: 400px;
+  color: #ffd35c;
+}
+
+.penutup {
+  top: 230px;
+  font-size: 128px;
+  line-height: 140px;
+}
+
+.penutup .tahun {
+  font-size: 270px;
+  line-height: 270px;
+}
