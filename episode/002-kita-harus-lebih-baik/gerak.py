@@ -70,13 +70,16 @@ def lipsync(jadwal, kerja, siapa):
         if b["siapa"] != siapa: continue
         y, sr = sf.read(f'{kerja}/dialog/{b["id"]:02d}.wav'); h = sr // HZ; m = len(y) // h; r = np.sqrt((y[:m * h].reshape(m, h) ** 2).mean(1)); r = gaussian_filter1d(r, 4)
         i0 = int(b["mulai"] * HZ); E[i0:i0 + m] = (r / np.percentile(r, 92))[:max(0, n - i0)]
-        for f, a, z in b["fonem"]:
-            if f in VIS and z > a:
+        # token jeda Piper di antara fonem bukan mulut tertutup: tiap fonem bertahan sampai fonem berikutnya
+        F = [x for x in b["fonem"] if x[0] in VIS]; akhir = [q[1] for q in F[1:]] + [b["durasi"]]
+        for (f, a, z), z2 in zip(F, akhir):
+            z = max(z, min(z2, z + .16))
+            if z > a:
                 w = (tt >= b["mulai"] + a - .035) & (tt < b["mulai"] + z - .035)
                 if f in "mbp" and z - a < .07: w = np.abs(tt - b["mulai"] - (a + z) / 2 + .035) < .035
                 X[w] = [VIS[f].get(k, 0) for k in MULUT]
-    keras = np.clip(E, 0, 1.15); X[:, :3] *= (.35 + .75 * np.minimum(1, gaussian_filter1d(keras, 8)))[:, None] * (gaussian_filter1d((keras > .06).astype(float), 5) > .2)[:, None]
-    H = np.stack([gaussian_filter1d(X[:, i], (.030 if i < 3 else .016) * HZ) for i in range(len(MULUT))], 1)
+    keras = np.clip(E, 0, 1.15); X[:, :3] *= (.62 + .50 * np.minimum(1, gaussian_filter1d(keras, 8)))[:, None] * (gaussian_filter1d((keras > .06).astype(float), 5) > .2)[:, None]
+    H = np.stack([gaussian_filter1d(X[:, i], (.024 if i < 3 else .016) * HZ) for i in range(len(MULUT))], 1)
     H[:, 0] *= 1 - .92 * np.clip(H[:, 3] * 1.3, 0, 1); ix = (T * HZ).astype(int)
     return H[ix], gaussian_filter1d(E, .05 * HZ)[ix], gaussian_filter1d(E, .22 * HZ)[ix]
 
@@ -126,13 +129,13 @@ class Film:
     def _naskah_gerak(self):
         m, e, D, Bd, Jl = self.m, self.e, self.B_DUDUK, self.B_BERDIRI, self.B_JALAN; J = Jalur
         self.H = {
-            "boby": {"R": J((0, "samping", 0), (m[0] - .55, "lambai", .45), (m[0] + 1.25, "samping", .5), (self.sapa - .75, "jabat", .6), (self.sapa + 2.0, "samping", .7), (D, "paha", .01),
+            "boby": {"R": J((0, "samping", 0), (m[0] - .55, "lambai", .45), (m[0] + 1.25, "samping", .5), (self.sapa - .75, "jabat", .6), (self.sapa + 1.1, "samping", .6), (D, "paha", .01),
                             (m[2] + .5, "buka", .5), (e[2] - .5, "genggam", .8), (m[6] + .45, "buka_rendah", .6), (m[6] + 2.1, "dada", .7), (e[6] + .1, "genggam", .8), (m[8] + 1.2, "kepal", .6), (e[8] + .1, "paha", .7),
                             (m[9] + .35, "buka", .5), (e[9], "genggam", .7), (m[12] + .15, "dada", .5), (m[12] + 1.3, "nol", .5), (m[12] + 2.5, "buka", .5), (m[12] + 5.0, "kepal", .5), (e[12] + .15, "paha", .7),
                             (Bd + .1, "samping", .9), (m[15] + 1.2, "buka", .5), (e[15] - .3, "samping", .7), (e[16] - .62, "tos", .42), (Jl, "samping", .01)),
                      "L": J((0, "samping", 0), (D, "paha", .01), (e[2] - .5, "genggam", .8), (m[8] + .2, "buka_rendah", .5), (e[8] + .15, "paha", .8), (e[9], "genggam", .7), (m[12] + 2.6, "hitung", .6), (m[12] + 3.9, "buka", .5), (e[12] + .1, "paha", .8),
                             (Bd + .1, "samping", .9), (m[15] + 1.7, "dada", .5), (e[15], "samping", .7), (Jl, "samping", .01), (e[17] + .6, "rangkul", 1.0))},
-            "pandu": {"R": J((0, "samping", 0), (self.sapa - .75, "jabat", .6), (self.sapa + 2.0, "samping", .7), (D, "paha", .01), (m[3] + .2, "dada", .6), (m[3] + 2.0, "buka_rendah", .6), (e[3] - 1.0, "dada", .6), (e[3] + .3, "paha", .8),
+            "pandu": {"R": J((0, "samping", 0), (self.sapa - .75, "jabat", .6), (self.sapa + 1.1, "samping", .6), (D, "paha", .01), (m[3] + .2, "dada", .6), (m[3] + 2.0, "buka_rendah", .6), (e[3] - 1.0, "dada", .6), (e[3] + .3, "paha", .8),
                              (m[7] - .15, "bahu", .7), (e[7] + .2, "paha", .9), (m[10] + .15, "buka", .5), (m[10] + 1.6, "kepal", .5), (e[10] - .9, "dada", .6), (e[10] + .1, "buka_rendah", .5), (e[11] + .1, "paha", .8),
                              (m[14] + 1.3, "tunjuk", .5), (m[14] + 2.8, "buka", .6), (e[14] - .5, "paha", .8), (Bd + .1, "samping", .9), (m[16] + .15, "buka", .5), (e[16] - .72, "tos", .48), (Jl, "samping", .01), (m[18] + .5, "buka", .6), (m[18] + 2.2, "kepal", .5), (e[18] - .1, "samping", .9)),
                       "L": J((0, "samping", 0), (D, "paha", .01), (m[3] + 2.1, "buka_rendah", .6), (e[3] + .2, "paha", .8), (m[7] + 2.9, "buka_rendah", .6), (e[7] + .1, "paha", .8), (m[10] + 1.0, "hitung", .6), (e[10] - .8, "buka", .5), (e[11], "genggam", .8), (m[14], "buka", .5), (m[14] + 1.1, "paha", .7),
@@ -208,7 +211,7 @@ class Film:
         def dunia(w, F, N, jari, kutub): return dict(pos=p.ke_lokal(w) * M, F=(R @ A(*F)) * M, N=(R @ A(*N)) * M, jari=A(*jari), kutub=nrm(A(*kutub)), renggang=.3, ikut=0.)
         def ambil(nama):
             if nama == "jabat":
-                g = .028 * np.sin(2 * np.pi * 2.3 * (t - self.sapa)) * ss(self.sapa, self.sapa + .15, t) * (1 - ss(self.sapa + 1.1, self.sapa + 1.5, t)); a = 1 if n == "boby" else -1
+                g = .028 * np.sin(2 * np.pi * 2.3 * (t - self.sapa)) * ss(self.sapa, self.sapa + .15, t) * (1 - ss(self.sapa + .75, self.sapa + 1.1, t)); a = 1 if n == "boby" else -1
                 return dunia(A(-.020 * a, .088 * a, 1.07 + g), (0.06 * a, -a, .10), (-a, 0, .12), (.3, .42, .45, .48, .5), (.8, .8, -.7))
             if nama == "tos":
                 a = -1 if n == "boby" else 1; c = (p0 := dari_bangku(0, -.50, 1.20)); sp = dari_bangku(a, 0, 0) - dari_bangku(0, 0, 0); rc = .035 * np.exp(-max(0, t - self.e[16] + .2) * 9) * (t > self.e[16] - .2)
