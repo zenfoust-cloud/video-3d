@@ -2,7 +2,7 @@
 
 Pakai:  python edit.py <kerja> <folder-frame> <keluaran.mp4>
 """
-import json, subprocess, sys
+import json, re, subprocess, sys
 import bpy  # noqa: F401  (dibutuhkan modul gerak)
 from gerak import babak
 from naskah import TEKS_JUDUL, TEKS_PENUTUP, DURASI, FPS
@@ -11,15 +11,24 @@ WARNA = {"boby": "&H4FB8FF&", "pandu": "&HC8D77A&"}  # BGR
 def jam(t): t = max(0, t); return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
 
 def potong(teks, maks=46):
-    """Pecah kalimat jadi kartu subtitle pendek di batas tanda baca, lalu di batas kata."""
-    kata, kartu, kini = teks.split(), [], ""
-    for i, k in enumerate(kata):
-        calon = (kini + " " + k).strip(); kini = calon; sisa = len(" ".join(kata[i + 1:]))
-        if (k[-1] in ".?!" and len(calon) > 11 and sisa) or (k[-1] == "," and len(calon) > 24 and sisa > 10) or (len(calon) > maks - 8 and sisa > 12): kartu.append(kini); kini = ""
-    return kartu + ([kini] if kini else [])
+    """Kartu subtitle: pisah per kalimat, lalu per koma, lalu dibagi rata di batas kata."""
+    kartu = []
+    for kal in re.findall(r".+?(?:\.\.\.|[.?!])(?:\s|$)", teks):
+        kal = kal.strip()
+        if kartu and len(kartu[-1]) < 11 and len(kartu[-1] + kal) < maks: kartu[-1] += " " + kal; continue
+        bagian = [kal]
+        if len(kal) > maks:
+            bagian = []
+            for k in re.split(r"(?<=,)\s", kal):
+                if bagian and (len(bagian[-1]) < 9 or len(bagian[-1]) + len(k) < maks): bagian[-1] += " " + k
+                else: bagian.append(k)
+        for k in bagian:
+            if len(k) <= maks + 4: kartu.append(k); continue
+            w = k.split(); i = min(range(1, len(w)), key=lambda i: abs(len(" ".join(w[:i])) - len(k) / 2)); kartu += [" ".join(w[:i]), " ".join(w[i:])]
+    return kartu
 def dua_baris(s, maks=25):
     if len(s) <= maks: return s
-    k = s.split(); i = min(range(1, len(k)), key=lambda i: abs(len(" ".join(k[:i])) - len(" ".join(k[i:])))); return " ".join(k[:i]) + r"\N" + " ".join(k[i:])
+    k = s.split(); i = min(range(1, len(k)), key=lambda i: abs(len(" ".join(k[:i])) - len(" ".join(k[i:]))) - 9 * (k[i - 1][-1] in ",.!?")); return " ".join(k[:i]) + r"\N" + " ".join(k[i:])
 
 def waktu_kartu(b, kartu):
     """Batas kartu dihitung dari waktu fonem, bukan dibagi rata."""
@@ -48,7 +57,7 @@ def main(kerja, frame, keluar):
     g = ("[0:v]scale=1080:1920:flags=lanczos,unsharp=5:5:0.55:5:5:0,format=gbrp,split[a][b];"
          "[b]curves=all='0/0 0.72/0 1/0.85',scale=270:480,gblur=sigma=9,scale=1080:1920:flags=bicubic[bl];[a][bl]blend=all_mode=screen:all_opacity=0.55,"
          "curves=r='0/0.012 0.25/0.245 0.5/0.525 0.75/0.79 1/1':g='0/0.008 0.25/0.24 0.5/0.505 0.75/0.765 1/0.99':b='0/0.030 0.25/0.255 0.5/0.49 0.75/0.73 1/0.955',"
-         "eq=contrast=1.05:saturation=1.10,vignette=angle=PI/5.2,noise=alls=3:allf=t,format=yuv420p,"
+         "eq=contrast=1.04:saturation=1.08:gamma=1.20,vignette=angle=PI/9,noise=alls=3:allf=t,format=yuv420p,"
          "fade=t=in:st=0:d=0.6,fade=t=out:st=89.35:d=0.62," + f"ass={kerja}/teks.ass[v]")
     # celup gelap memakai fade berpasangan agar cepat
     f = "".join(f"fade=t=out:st={t - .17:.3f}:d=0.17:enable='between(t,{t - .17:.3f},{t - .001:.3f})',fade=t=in:st={t:.3f}:d=0.23:enable='between(t,{t:.3f},{t + .23:.3f})'," for t in (round(D * FPS + .5) / FPS, round(Bd * FPS + .5) / FPS, round(Jl * FPS + .5) / FPS))
