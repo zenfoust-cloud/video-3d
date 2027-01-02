@@ -25,11 +25,12 @@ const jalankan = (arg) => new Promise((ok, gagal) => {
   p.stderr.on("data", (d) => (e += d)); p.on("error", () => gagal(new Error("FFmpeg tidak ditemukan. Pasang FFmpeg, atau isi variabel FFMPEG dengan lokasinya."))); p.on("close", (c) => (c ? gagal(new Error(e.slice(-800) || `FFmpeg berhenti (${c})`)) : ok()));
 });
 
-/** Gabungkan narasi sesuai urutan, lalu campur musik/efek bila ada. Semua diambil dari berkas asli. */
+/** Gabungkan narasi sesuai urutan, lalu campur musik/efek bila ada. Semua diambil dari berkas asli.
+ *  Mono disalin utuh ke kiri dan kanan; konversi bawaan FFmpeg menurunkannya 3 dB. */
 const saringAudio = (audio, durasi) => {
-  const n = audio.filter((a) => a.peran === "narasi").sort((a, b) => a.urut - b.urut), lain = audio.filter((a) => a.peran !== "narasi"), urut = [...n, ...lain], f = [], RATA = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo";
-  n.forEach((a, i) => f.push(`[${i + 1}:a]${RATA}[n${i}]`)); f.push(`${n.map((_, i) => `[n${i}]`).join("")}concat=n=${n.length}:v=0:a=1,volume=${n[0]?.vol ?? 1}[nar]`);
-  lain.forEach((a, j) => f.push(a.peran === "musik" ? `[${n.length + j + 1}:a]${RATA},aloop=loop=-1:size=2000000000,atrim=0:${durasi},volume=${a.vol},afade=t=out:st=${Math.max(0, durasi - 1.5)}:d=1.5[l${j}]` : `[${n.length + j + 1}:a]${RATA},volume=${a.vol},adelay=${Math.round(a.mulai * 1000)}:all=1[l${j}]`));
+  const n = audio.filter((a) => a.peran === "narasi").sort((a, b) => a.urut - b.urut), lain = audio.filter((a) => a.peran !== "narasi"), urut = [...n, ...lain], f = [], RATA = (a) => `aresample=48000,${a.kanal === 1 ? "pan=stereo|c0=c0|c1=c0" : "aformat=channel_layouts=stereo"},aformat=sample_fmts=fltp:channel_layouts=stereo`;
+  n.forEach((a, i) => f.push(`[${i + 1}:a]${RATA(a)}[n${i}]`)); f.push(`${n.map((_, i) => `[n${i}]`).join("")}concat=n=${n.length}:v=0:a=1,volume=${n[0]?.vol ?? 1}[nar]`);
+  lain.forEach((a, j) => f.push(a.peran === "musik" ? `[${n.length + j + 1}:a]${RATA(a)},aloop=loop=-1:size=2000000000,atrim=0:${durasi},volume=${a.vol},afade=t=out:st=${Math.max(0, durasi - 1.5)}:d=1.5[l${j}]` : `[${n.length + j + 1}:a]${RATA(a)},volume=${a.vol},adelay=${Math.round(a.mulai * 1000)}:all=1[l${j}]`));
   f.push(lain.length ? `[nar]${lain.map((_, j) => `[l${j}]`).join("")}amix=inputs=${lain.length + 1}:normalize=0:duration=first,alimiter=limit=0.97:level=disabled,apad[a]` : "[nar]apad[a]");
   return { masukan: urut.flatMap((a) => ["-i", a.berkas]), saring: f.join(";") };
 };
@@ -53,7 +54,7 @@ export const buatPelayan = ({ keluaran = path.join(AKAR, "out/002-rp20-juta-jepa
       if (q.method === "DELETE") { buang(s); sesi.delete(m[1]); return jawab(r, 200, { ok: true }); }
       if (m[2] === "frame") { const o = segmen(s, +m[3]), d = await baca(q); if (o.galat || o.p.exitCode !== null) throw new Error(o.galat || "FFmpeg berhenti"); if (!o.p.stdin.write(d)) await Promise.race([once(o.p.stdin, "drain"), o.selesai]); o.n++; s.terima?.(); return jawab(r, 200, { n: o.n }); }
       if (m[2] === "tutup") { const o = segmen(s, +m[3]); o.p.stdin.end(); const c = await o.selesai; if (c) throw new Error(o.galat || "FFmpeg gagal menyusun video"); return jawab(r, 200, { n: o.n }); }
-      if (m[2] === "audio") { const a = { peran: u.searchParams.get("peran"), urut: +u.searchParams.get("urut"), vol: +u.searchParams.get("vol"), mulai: +u.searchParams.get("mulai") || 0, berkas: path.join(s.dir, `audio${s.audio.length}`) }; s.audio.push(a); await pipeline(q, createWriteStream(a.berkas)); return jawab(r, 200, { ok: true }); }
+      if (m[2] === "audio") { const a = { peran: u.searchParams.get("peran"), urut: +u.searchParams.get("urut"), kanal: +u.searchParams.get("kanal"), vol: +u.searchParams.get("vol"), mulai: +u.searchParams.get("mulai") || 0, berkas: path.join(s.dir, `audio${s.audio.length}`) }; s.audio.push(a); await pipeline(q, createWriteStream(a.berkas)); return jawab(r, 200, { ok: true }); }
       if (m[2] === "selesai") {
         const { durasi } = JSON.parse(await baca(q)), daftar = path.join(s.dir, "daftar.txt"); writeFileSync(daftar, [...s.seg].sort((a, b) => a[0] - b[0]).map(([, o]) => `file '${o.berkas}'`).join("\n"));
         mkdirSync(path.dirname(keluaran), { recursive: true }); const A = s.audio.length ? saringAudio(s.audio, durasi) : null, tmp = path.join(s.dir, "jadi.mp4");

@@ -1267,7 +1267,7 @@ const kirimSegmen = async (film: Film, klip: Klip[], tanda: number[], teks: bool
   await kirim; await minta(`${o.id}/tutup/${o.seg}`, { method: "POST" });
 };
 const kirimAudio = async (id: string, klip: Klip[], vol: number, musik: Musik | null, efek: Efek[]) => {
-  const kirim = (k: Klip, q: Record<string, string | number>) => minta(`${id}/audio?${new URLSearchParams(Object.entries(q).map(([a, b]) => [a, String(b)]))}`, { method: "POST", body: k.berkas });
+  const kirim = (k: Klip, q: Record<string, string | number>) => minta(`${id}/audio?${new URLSearchParams(Object.entries({ ...q, kanal: k.buffer.numberOfChannels }).map(([a, b]) => [a, String(b)]))}`, { method: "POST", body: k.berkas });
   for (const [i, k] of klip.entries()) await kirim(k, { peran: "narasi", urut: i, vol }); if (musik) await kirim(musik.klip, { peran: "musik", urut: 0, vol: musik.vol }); for (const e of efek) await kirim(e.klip, { peran: "efek", urut: 0, vol: e.vol, mulai: e.mulai });
 };
 
@@ -1369,8 +1369,8 @@ function StudioRp20() {
   useEffect(() => { let hidup = true; (async () => { const r = await fetch(NARASI_BAWAAN), k = await bacaKlip(await r.blob(), "narasi.wav"); if (!hidup) return; setKlip([k]); setTanda(tandaAwal([k])); const f = new Film(Math.round(LEBAR * 0.35), Math.round(TINGGI * 0.35)); await f.siap((s) => hidup && setSiap(s)); if (!hidup) return; film.current = f; setSiap(""); })().catch((e) => setGalat(`Studio gagal dimuat: ${e.message}`)); return () => { hidup = false; }; }, []);
   useEffect(() => { pemutar.current.atur(volNarasi, musik?.vol ?? 0, bisu ? 0 : volume); }, [volNarasi, musik, volume, bisu]);
   useEffect(() => { if (film.current) film.current.atur = atur; localStorage.setItem("rp20juta-kamera", JSON.stringify(atur)); }, [atur, siap]);
-  // gambar ulang saat diam
-  useEffect(() => { if (siap || main || render) return; const h = requestAnimationFrame(() => { film.current!.studio.ubahUkuran(Math.round(LEBAR * mutu), Math.round(TINGGI * mutu)); const c = kanvas.current!; if (c.width !== film.current!.studio.w) { c.width = film.current!.studio.w; c.height = film.current!.studio.h; } lukis(t); }); return () => cancelAnimationFrame(h); }, [t, siap, main, mutu, atur, teks, tanda, klip, render, lukis]);
+  // gambar ulang saat diam; detik 0 masih hitam karena fade-in, jadi yang tampil gambar sesaat sesudahnya
+  useEffect(() => { if (siap || main || render) return; const h = requestAnimationFrame(() => { film.current!.studio.ubahUkuran(Math.round(LEBAR * mutu), Math.round(TINGGI * mutu)); const c = kanvas.current!; if (c.width !== film.current!.studio.w) { c.width = film.current!.studio.w; c.height = film.current!.studio.h; } lukis(t || 0.9); }); return () => cancelAnimationFrame(h); }, [t, siap, main, mutu, atur, teks, tanda, klip, render, lukis]);
   // putar: gambar selalu mengejar jam audio, frame yang terlambat dilewati
   useEffect(() => { if (!main) return; let h = 0; const f = () => { const s = pemutar.current.waktu(); if (s >= kini.current.durasi) { if (kini.current.ulang) putar(0); else { jeda(); ke(kini.current.durasi); return; } } else { ke(s); lukis(s); } h = requestAnimationFrame(f); }; h = requestAnimationFrame(f); return () => cancelAnimationFrame(h); }, [main, lukis, ke, jeda, putar]);
   useEffect(() => { const f = (e: KeyboardEvent) => { if (render || siap || (e.target as HTMLElement).closest("input,[role=listbox],.pilih")) return; if (e.key === " " && !(e.target as HTMLElement).closest("button")) { e.preventDefault(); if (main) jeda(); else putar(); } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); jeda(); ke(waktu.current + (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 1 : 1 / FPS)); } }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); });
