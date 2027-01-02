@@ -7,14 +7,20 @@
     "render": "remotion render Video3D out/video.mp4",
     "studio:001": "remotion studio episode/001-deret-angka/index.ts",
     "render:001": "remotion render episode/001-deret-angka/index.ts 001-deret-angka out/001-deret-angka.mp4",
+    "studio:002": "vite --config episode/002-rp20-juta-jepang/vite.config.mjs",
+    "render:002": "node alat/ekspor.mjs --keluar out/002-rp20-juta-jepang.mp4",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/dela-gothic-one": "6.0.1",
     "@fontsource/fredoka": "6.0.1",
+    "@fontsource/noto-sans-jp": "6.0.2",
+    "@fontsource/plus-jakarta-sans": "6.0.2",
     "@react-three/fiber": "9.8.2",
     "@remotion/cli": "4.0.552",
     "@remotion/google-fonts": "4.0.552",
     "@remotion/three": "4.0.552",
+    "playwright-core": "1.63.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.552",
@@ -23,7 +29,9 @@
   "devDependencies": {
     "@types/node": "22.20.8",
     "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "@types/three": "0.188.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vite": "8.4.6"
   }
 }
