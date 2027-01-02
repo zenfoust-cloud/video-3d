@@ -3,7 +3,7 @@
  *  - buatPelayan(): API lokal yang menerima frame + audio dari halaman editor lalu menyerahkannya ke FFmpeg.
  *  - dijalankan langsung: membangun halaman, membuka beberapa Chromium, dan merender film penuh.
  *
- *   node alat/ekspor.mjs [--dari 0] [--sampai 195.05] [--skala 1] [--pekerja 2] [--keluar out/nama.mp4]
+ *   node alat/ekspor.mjs [--dari 0] [--sampai 195.05] [--skala 1] [--pekerja 4] [--bisu] [--keluar out/nama.mp4]
  *
  * Semua berjalan di komputer ini. Tidak ada layanan luar, dan narasi dipakai dari berkas aslinya.
  */
@@ -11,7 +11,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
-import { tmpdir } from "node:os";
+import { cpus, tmpdir } from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
@@ -71,24 +71,25 @@ export const buatPelayan = ({ keluaran = path.join(AKAR, "out/002-rp20-juta-jepa
 const TIPE = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff", ".wav": "audio/wav" };
 const ekspor = async () => {
   const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i < 0 ? d : process.argv[i + 1]; };
-  const keluaran = path.resolve(arg("keluar", "out/002-rp20-juta-jepang.mp4")), pekerja = +arg("pekerja", 2), skala = +arg("skala", 1), dari = +arg("dari", 0), loncat = +arg("loncat", 1), FPS = 30;
+  const keluaran = path.resolve(arg("keluar", "out/002-rp20-juta-jepang.mp4")), pekerja = +arg("pekerja", Math.max(1, Math.min(4, cpus().length))), skala = +arg("skala", 1), dari = +arg("dari", 0), loncat = +arg("loncat", 1), FPS = 30;
   const { build } = await import("vite"), { chromium } = await import("playwright-core"), bangun = mkdtempSync(path.join(tmpdir(), "rp20-web-"));
   await build({ configFile: path.join(EPISODE, "vite.config.mjs"), logLevel: "error", build: { outDir: bangun, emptyOutDir: true } });
   const api = buatPelayan({ keluaran }), srv = http.createServer((q, r) => { if (q.url.startsWith("/api/")) return api(q, r); const f = path.join(bangun, decodeURIComponent(new URL(q.url, "http://x").pathname).replace(/\/$/, "/index.html")); if (!f.startsWith(bangun) || !existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": TIPE[path.extname(f)] ?? "application/octet-stream" }); createReadStream(f).pipe(r); });
   srv.listen(0, "127.0.0.1"); await once(srv, "listening"); const url = `http://127.0.0.1:${srv.address().port}/`;
   const biner = process.env.CHROME || (existsSync("/opt/pw-browsers/chromium") ? "/opt/pw-browsers/chromium" : undefined);
-  const peramban = await chromium.launch({ ...(biner ? { executablePath: biner } : { channel: "chrome" }), args: ["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
+  // satu peramban per pekerja: proses GPU tidak dipakai bersama, jadi semua inti CPU terpakai
+  const peramban = []; const buka = async () => { const b = await chromium.launch({ ...(biner ? { executablePath: biner } : { channel: "chrome" }), args: ["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"] }); peramban.push(b); return b; };
   try {
-    const halaman = await Promise.all(Array.from({ length: pekerja }, async () => { const h = await peramban.newPage(); h.on("pageerror", (e) => console.error("Halaman:", e.message)); await h.goto(url + "?ekspor"); await h.waitForFunction(() => window.rp20, null, { timeout: 60000 }); await h.evaluate((s) => window.rp20.siap(1080 * s, 1920 * s), skala); return h; }));
+    const halaman = await Promise.all(Array.from({ length: pekerja }, async () => { const h = await (await buka()).newPage(); h.on("pageerror", (e) => console.error("Halaman:", e.message)); await h.goto(url + "?ekspor"); await h.waitForFunction(() => window.rp20, null, { timeout: 60000 }); await h.evaluate((s) => window.rp20.siap(1080 * s, 1920 * s), skala); return h; }));
     const total = await halaman[0].evaluate(() => window.rp20.durasi), sampai = Math.min(total, +arg("sampai", total)), f0 = Math.round(dari * FPS), f1 = Math.ceil(sampai * FPS - 1e-6), N = Math.ceil((f1 - f0) / loncat), { id } = await (await fetch(url + "api/ekspor/mulai", { method: "POST", body: JSON.stringify({ fps: FPS / loncat }) })).json();
     // potongan pendek dibagi bergiliran supaya semua pekerja selesai bersamaan
     const PJ = 60, antre = Array.from({ length: Math.ceil(N / PJ) }, (_, i) => i), t0 = Date.now(); let jadi = 0, lapor = 0;
     api.sesi.get(id).terima = () => { jadi++; if (Date.now() - lapor > 5000 || jadi === N) { lapor = Date.now(); const d = (lapor - t0) / 1000; console.log(`${jadi}/${N} frame, ${(d / jadi).toFixed(2)} dtk/frame, sisa ${Math.round(((N - jadi) * d) / jadi / 60)} menit`); } };
     await Promise.all(halaman.map(async (h) => { while (antre.length) { const k = antre.shift(); await h.evaluate(([id, k, a, n, lo]) => window.rp20.segmen(id, k, a, n, lo), [id, k, f0 + k * PJ * loncat, Math.min(PJ, N - k * PJ), loncat]); } }));
-    if (dari === 0) await halaman[0].evaluate((id) => window.rp20.kirimAudio(id), id);
+    if (dari === 0 && !process.argv.includes("--bisu")) await halaman[0].evaluate((id) => window.rp20.kirimAudio(id), id);
     const h = await (await fetch(`${url}api/ekspor/${id}/selesai`, { method: "POST", body: JSON.stringify({ durasi: sampai - dari }) })).json(); if (h.galat) throw new Error(h.galat);
     console.log(`Selesai: ${keluaran} (${(h.ukuran / 1e6).toFixed(1)} MB)`);
-  } finally { await peramban.close(); srv.close(); rmSync(bangun, { recursive: true, force: true }); }
+  } finally { await Promise.all(peramban.map((b) => b.close())); srv.close(); rmSync(bangun, { recursive: true, force: true }); }
 };
 // vite.config.mjs memuat berkas ini lagi saat membangun; penanda ini mencegah ekspor memanggil dirinya sendiri
 if (!globalThis.RP20_EKSPOR && process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) { globalThis.RP20_EKSPOR = true; ekspor().catch((e) => { console.error(e.message); process.exit(1); }); }
